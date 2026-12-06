@@ -29,4 +29,4 @@ RUN service postgresql start && \
 
 EXPOSE 7860
 
-CMD service postgresql start && exec uvicorn --app-dir backend main:app --host 0.0.0.0 --port 7860
+CMD service postgresql start && exec uvicorn --app-dir backend main:app --host 0.0.0.0 --port ${PORT:-7860}
