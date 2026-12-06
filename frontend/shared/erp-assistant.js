@@ -10,11 +10,11 @@
   const API =
     window.ERP_API_BASE ||
     window.API ||
-    (window.location.port === "8000" ? "" : "http://127.0.0.1:8000");
+    (window.location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8000");
   const LOGIN_URL =
     window.ERP_LOGIN_URL ||
     window.LOGIN_URL ||
-    "http://127.0.0.1:8000/signin";
+    (window.location.protocol.startsWith("http") ? "/signin" : "http://127.0.0.1:8000/signin");
   const FACULTY = window.location.pathname.toLowerCase().includes("/faculty");
   // Separate history so a faculty session does not reuse a student chat.
   const STORAGE_KEY = FACULTY ? "erp_ai_chat_faculty_v1" : "erp_ai_chat_v2";

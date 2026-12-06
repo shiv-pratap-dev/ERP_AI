@@ -13,11 +13,11 @@
   const API =
     window.ERP_API_BASE ||
     window.API ||
-    (window.location.port === "8000" ? "" : "http://127.0.0.1:8000");
+    (window.location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8000");
   const LOGIN_URL =
     window.ERP_LOGIN_URL ||
     window.LOGIN_URL ||
-    "http://127.0.0.1:8000/signin";
+    (window.location.protocol.startsWith("http") ? "/signin" : "http://127.0.0.1:8000/signin");
   const PROFILE_URL = "/Academic/student-detail.html";
 
   const NAVBAR_HTML = `
