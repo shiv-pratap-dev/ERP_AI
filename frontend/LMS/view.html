@@ -532,12 +532,12 @@
   // AUTHENTICATION AND PROFILE
   // =========================================
 
-  fetch("http://127.0.0.1:8000/session-user", {
+  fetch("/session-user", {
     credentials: "include"
   })
   .then(response => {
     if (!response.ok) {
-      window.location.href = "http://127.0.0.1:8000/signin";
+      window.location.href = "/signin";
       return null;
     }
     return response.json();
@@ -549,7 +549,7 @@
     }
   })
   .catch(() => {
-    window.location.href = "http://127.0.0.1:8000/signin";
+    window.location.href = "/signin";
   });
 
   // Top navbar chrome is owned by /frontend/shared/navbar.js
@@ -569,7 +569,7 @@
     isLoggingOut = true;
 
     try {
-      await fetch("http://127.0.0.1:8000/logout", {
+      await fetch("/logout", {
         method: "POST",
         credentials: "include"
       });
@@ -577,7 +577,7 @@
       console.error("Logout request failed:", error);
     } finally {
       sessionStorage.clear();
-      window.location.href = "http://127.0.0.1:8000/signin";
+      window.location.href = "/signin";
     }
   }
 
@@ -818,12 +818,12 @@
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:8000/api/courses/${encodeURIComponent(selectedCourse.id)}/assignments`,
+        `/api/courses/${encodeURIComponent(selectedCourse.id)}/assignments`,
         { credentials: "include" }
       );
 
       if (response.status === 401) {
-        window.location.href = "http://127.0.0.1:8000/signin";
+        window.location.href = "/signin";
         return;
       }
 

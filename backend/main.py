@@ -48,7 +48,7 @@ TOKEN_EXPIRE_MINUTES = 30
 FRONTEND_DIR = BASE_DIR / "frontend"
 HOME_PAGE = FRONTEND_DIR / "home.html"
 FACULTY_HOME_PAGE = FRONTEND_DIR / "faculty" / "home.html"
-LOGIN_URL = "http://127.0.0.1:8000/signin"
+LOGIN_URL = "/signin"
 
 app = FastAPI(title="ERP AI API")
 app.include_router(assignment_upload_router)
