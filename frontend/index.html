@@ -294,7 +294,7 @@
             return;
         }
 
-        const API = (window.location.port === "8000")
+        const API = window.location.protocol.startsWith("http")
             ? ""
             : "http://127.0.0.1:8000";
 
@@ -323,8 +323,8 @@
             sessionStorage.setItem("lastActivity", Date.now().toString());
             const role = data.user && data.user.role;
             window.location.href = role === "teacher"
-                ? "http://127.0.0.1:8000/faculty/home"
-                : "http://127.0.0.1:8000/home";
+                ? `${API}/faculty/home`
+                : `${API}/home`;
 
         } catch (error) {
             loginMessage.textContent =
