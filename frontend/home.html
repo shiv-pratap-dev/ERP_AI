@@ -92,7 +92,7 @@
       <div class="card">
         <div class="card-title flex justify-between items-center">
           <span>Today's Time Table</span>
-          <button onclick="renderTodayTimetable()" class="border rounded p-2 text-indigo-500" type="button">⟳</button>
+          <button onclick="loadTimetable()" class="border rounded p-2 text-indigo-500" type="button">⟳</button>
         </div>
         <div class="p-3 overflow-x-auto">
           <table class="w-full text-sm">
@@ -110,7 +110,7 @@
       <div class="card">
         <div class="card-title flex justify-between items-center">
           <span>Class Time Table</span>
-          <button onclick="renderClassTimetable()" class="border rounded p-2 text-indigo-500" type="button">⟳</button>
+          <button onclick="loadTimetable()" class="border rounded p-2 text-indigo-500" type="button">⟳</button>
         </div>
         <div class="p-3 overflow-x-auto">
           <table class="w-full min-w-[520px] text-xs">
@@ -479,6 +479,23 @@
       renderNotifications();
       loadAssignmentCount();
       loadAttendance();
+      loadTimetable();
+    }
+
+    async function loadTimetable() {
+      try {
+        const res = await fetch(`${API}/api/student/timetable`, {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        dashboardData.todayTimetable = Array.isArray(data.today) ? data.today : [];
+        dashboardData.classTimetable = Array.isArray(data.weekly) ? data.weekly : [];
+        renderTodayTimetable();
+        renderClassTimetable();
+      } catch (_) {
+        // Keep whatever was last rendered if the API is briefly unavailable.
+      }
     }
 
     // ---- Auth / chrome ----

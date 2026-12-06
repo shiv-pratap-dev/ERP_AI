@@ -36,4 +36,20 @@ echo "  Admin     admin@erp.test"
 echo
 echo "Leave this window open. Press Ctrl+C to stop the server."
 echo
+
+if [[ -f ".env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+  if [[ "${LLM_PROVIDER:-}" == "lmstudio" && -n "${LLM_BASE_URL:-}" && -n "${LLM_MODEL:-}" ]]; then
+    echo "Warming up local LLM (${LLM_MODEL})..."
+    curl -s --connect-timeout 3 --max-time 30 "${LLM_BASE_URL%/}/chat/completions" \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer ${LLM_API_KEY:-lm-studio}" \
+      -d "{\"model\":\"${LLM_MODEL}\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":1}" \
+      >/dev/null 2>&1 &
+  fi
+fi
+
 exec .venv/bin/python -m uvicorn --app-dir backend main:app --host 127.0.0.1 --port 8000

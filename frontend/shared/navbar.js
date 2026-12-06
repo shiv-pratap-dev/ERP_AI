@@ -22,7 +22,7 @@
 
   const NAVBAR_HTML = `
 <header id="portalNavbar" class="bg-white border-b border-gray-200 sticky top-0 z-40">
-  <div class="h-[58px] px-3 flex items-center gap-4">
+  <div class="nav-topbar h-[58px] px-3 flex items-center gap-4">
     <a href="/home" class="flex items-center gap-1 shrink-0">
       <img src="/assests/jecrc-logo.jpeg" alt="JECRC" class="h-9 w-auto"
            onerror="this.style.display='none'">
@@ -63,10 +63,10 @@
       </div>
     </nav>
 
-    <div class="flex items-center gap-3 shrink-0">
-      <button title="Search" class="text-gray-500 text-xl" type="button" data-page="Search">⌕</button>
-      <button class="border border-red-200 text-red-500 px-2 py-1 text-xs rounded" type="button" data-page="FAQs">FAQs</button>
-      <button title="Applications" class="text-blue-600 text-xl" type="button" data-page="Applications">▦</button>
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <button title="Search" class="nav-desktop-only nav-icon-card text-gray-500" type="button" data-page="Search" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button class="nav-desktop-only nav-icon-card text-red-500 text-[11px] font-medium" type="button" data-page="FAQs">FAQs</button>
+      <button title="Applications" class="nav-icon-card text-blue-600" type="button" data-page="Applications" aria-label="Applications"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="4" height="4" rx="0.8"/><rect x="7" y="1" width="4" height="4" rx="0.8"/><rect x="13" y="1" width="4" height="4" rx="0.8"/><rect x="1" y="7" width="4" height="4" rx="0.8"/><rect x="7" y="7" width="4" height="4" rx="0.8"/><rect x="13" y="7" width="4" height="4" rx="0.8"/><rect x="1" y="13" width="4" height="4" rx="0.8"/><rect x="7" y="13" width="4" height="4" rx="0.8"/><rect x="13" y="13" width="4" height="4" rx="0.8"/></svg></button>
 
       <div class="relative">
         <button id="profileButton" class="w-9 h-9 rounded-full overflow-hidden border border-gray-200"
@@ -78,7 +78,7 @@
 
         <div id="profileMenu" class="profile-menu rounded-b-lg">
           <div class="p-5 text-center border-b">
-            <div class="w-20 h-20 rounded-full bg-yellow-400 mx-auto mb-3 flex items-center justify-center text-white text-3xl font-bold">S</div>
+            <div class="w-20 h-20 rounded-full overflow-hidden border border-gray-200 mx-auto mb-3"><img src="/assests/student-profile.jpg" alt="Student profile" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.textContent='S'; this.parentElement.classList.add('bg-yellow-400','flex','items-center','justify-center','text-white','text-3xl','font-bold')"></div>
             <p id="welcomeMessage" class="font-medium text-gray-800">Welcome!</p>
           </div>
           <a href="${PROFILE_URL}" class="block px-4 py-3 hover:bg-gray-100 text-sm">👤 &nbsp; User Profile</a>
@@ -89,8 +89,11 @@
           </div>
         </div>
       </div>
+
+      <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
     </div>
   </div>
+  <div id="mobileNavDrawer" class="mobile-nav-drawer" aria-label="Mobile navigation"></div>
 </header>
 `.trim();
 
@@ -341,6 +344,55 @@
           !profileButton.contains(event.target)
         ) {
           closeProfileMenu();
+        }
+      });
+    }
+
+    const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+    const mobileNavDrawer = document.getElementById("mobileNavDrawer");
+    if (mobileMenuBtn && mobileNavDrawer) {
+      const groups = Array.from(document.querySelectorAll("#portalNavbar .header-nav .nav-item"));
+      groups.forEach((item) => {
+        const trigger = item.querySelector(".nav-trigger");
+        const links = item.querySelectorAll(".nav-dropdown a");
+        if (!trigger) return;
+        const group = document.createElement("div");
+        group.className = "mobile-nav-group";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mobile-nav-group-btn";
+        const title = trigger.textContent.replace("⌄", "").trim();
+        btn.innerHTML = `<span>${title}</span><span>⌄</span>`;
+        const list = document.createElement("div");
+        list.className = "mobile-nav-links";
+        links.forEach((a) => list.appendChild(a.cloneNode(true)));
+        btn.addEventListener("click", () => group.classList.toggle("expanded"));
+        group.appendChild(btn);
+        group.appendChild(list);
+        mobileNavDrawer.appendChild(group);
+      });
+      const utils = document.createElement("div");
+      utils.className = "mobile-nav-utils";
+      utils.innerHTML = `
+        <button type="button" data-page="Search" class="border border-gray-300 bg-white text-gray-700 px-3 py-1.5 text-xs rounded">⌕ Search</button>
+        <button type="button" data-page="FAQs" class="border border-red-200 bg-white text-red-500 px-3 py-1.5 text-xs rounded">FAQs</button>
+      `;
+      mobileNavDrawer.appendChild(utils);
+
+      mobileMenuBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeProfileMenu();
+        const open = mobileNavDrawer.classList.toggle("open");
+        mobileMenuBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (event) => {
+        if (
+          mobileNavDrawer.classList.contains("open") &&
+          !mobileNavDrawer.contains(event.target) &&
+          !mobileMenuBtn.contains(event.target)
+        ) {
+          mobileNavDrawer.classList.remove("open");
+          mobileMenuBtn.setAttribute("aria-expanded", "false");
         }
       });
     }

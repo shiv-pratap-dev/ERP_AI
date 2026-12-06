@@ -18,7 +18,9 @@ Non-negotiable security & hygiene contracts:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
 import time
 from typing import Any, Callable, Literal
 
@@ -41,10 +43,12 @@ from erp_ai.chat.normalizer import (
     normalize_alnum,
     normalize_chat_text,
 )
+from erp_ai.chat.navigation import emit_view_link
 from erp_ai.chat.schemas import (
     AuthContext,
     IntentCategory,
     TurnSideEffects,
+    ViewLink,
 )
 from erp_ai.tools.academic_tools import (
     filter_attendance_subjects,
@@ -195,9 +199,105 @@ class FacultyScreenGuideInput(BaseModel):
     )
 
 
+class ClassTimetableInput(BaseModel):
+    day: str | None = Field(
+        default=None,
+        description=(
+            "Optional day filter: 'Monday', 'Tuesday', 'Wednesday', 'Thursday', "
+            "'Friday', 'Saturday', 'today', or 'tomorrow'. Leave empty for full week."
+        ),
+    )
+    subject_hint: str | None = Field(
+        default=None,
+        description=(
+            "Optional subject name, short name, or course code (e.g. 'DSA', "
+            "'Operating Systems', 'Discrete Math', 'BCO002B')."
+        ),
+    )
+
+
 # ============================================================================
 # Shared execution & data-hygiene helpers
 # ============================================================================
+
+
+_STATIC_TOOL_PAGE_MAP: dict[str, str] = {
+    "list_my_courses": "student.lms.courses",
+    "get_attendance": "student.academic.attendance",
+    "get_results": "student.academic.results",
+    "get_fees": "student.academic.fees",
+    "get_exam_timetable": "student.exam.timetable",
+    "get_admit_card": "student.exam.admit_card",
+    "get_backlog_courses": "student.exam.backlog",
+    "get_student_profile_info": "student.academic.profile",
+    "get_teacher_courses": "faculty.lms.courses",
+    "create_course_assignment": "faculty.lms.create_assignment",
+    "get_teacher_leave_balance": "faculty.hr.leave",
+    "get_teacher_payslip": "faculty.hr.payslip",
+}
+
+
+def _attach_view_links_for_tool(
+    *,
+    auth_ctx: AuthContext,
+    side_effects: TurnSideEffects | None,
+    tool_name: str,
+    result: Any,
+) -> None:
+    """Emit grounded deep-link buttons for successful tool results (live or cached)."""
+    if side_effects is None or not isinstance(result, dict):
+        return
+    if result.get("ok") is False or "error" in result:
+        return
+
+    role = auth_ctx.role
+    static_page_id = _STATIC_TOOL_PAGE_MAP.get(tool_name)
+    if static_page_id:
+        emit_view_link(side_effects, static_page_id, role=role)
+        return
+
+    if tool_name == "list_assignments":
+        rows = result.get("assignments") or []
+        course_codes = {r.get("course_code") for r in rows if isinstance(r, dict) and r.get("course_code")}
+        course_names = {r.get("course_name") for r in rows if isinstance(r, dict) and r.get("course_name")}
+        if len(course_codes) == 1:
+            ccode = next(iter(course_codes))
+            cname = next(iter(course_names), str(ccode))
+            emit_view_link(
+                side_effects,
+                "student.lms.course_assignments",
+                role=role,
+                label_override=f"View {cname} Assignments",
+                course_code=str(ccode),
+            )
+        else:
+            emit_view_link(side_effects, "student.lms.assignments", role=role)
+        return
+
+    if tool_name == "get_teacher_assignments":
+        rows = result.get("assignments") or []
+        if len(rows) == 1 and isinstance(rows[0], dict) and rows[0].get("id"):
+            emit_view_link(
+                side_effects,
+                "faculty.lms.check_assignment_detail",
+                role=role,
+                assignment_id=str(rows[0]["id"]),
+            )
+        else:
+            emit_view_link(side_effects, "faculty.lms.check_assignment", role=role)
+        return
+
+    if tool_name == "get_class_timetable":
+        page_id = "faculty.academic.timetable" if role == "teacher" else "student.academic.timetable"
+        emit_view_link(side_effects, page_id, role=role)
+        return
+
+    if tool_name == "get_faculty_screen_guide" and role == "teacher":
+        url_path = result.get("url_path")
+        if isinstance(url_path, str) and url_path.startswith("/") and not url_path.startswith("//"):
+            if not any(existing.url == url_path for existing in side_effects.links):
+                title = str(result.get("title") or "Screen").strip()
+                side_effects.links.append(ViewLink(label=f"Open {title}", url=url_path))
 
 
 def _execute_cached_or_live(
@@ -207,6 +307,7 @@ def _execute_cached_or_live(
     cacheable: bool,
     kwargs: dict[str, Any],
     fn: Callable[[], dict[str, Any]],
+    side_effects: TurnSideEffects | None = None,
 ) -> dict[str, Any]:
     """Run a tool function with 30s per-user read caching and turn activity logging."""
     log = get_turn_log()
@@ -231,6 +332,12 @@ def _execute_cached_or_live(
                     cached=True,
                     elapsed_ms=elapsed_ms,
                 )
+            _attach_view_links_for_tool(
+                auth_ctx=auth_ctx,
+                side_effects=side_effects,
+                tool_name=tool_name,
+                result=cached_val,
+            )
             return cached_val
 
     try:
@@ -252,6 +359,13 @@ def _execute_cached_or_live(
 
     if cacheable:
         set_cached_tool_result(user_key, tool_name, result, kwargs=kwargs)
+
+    _attach_view_links_for_tool(
+        auth_ctx=auth_ctx,
+        side_effects=side_effects,
+        tool_name=tool_name,
+        result=result,
+    )
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     if log:
@@ -373,6 +487,137 @@ def _filter_assignments(
 # ============================================================================
 
 
+_TIMETABLE_DIR = Path(__file__).resolve().parent.parent.parent.parent / "database" / "documents" / "timetable"
+_DAY_ALIASES = {
+    "mon": "Monday",
+    "monday": "Monday",
+    "tue": "Tuesday",
+    "tues": "Tuesday",
+    "tuesday": "Tuesday",
+    "wed": "Wednesday",
+    "wednesday": "Wednesday",
+    "thu": "Thursday",
+    "thur": "Thursday",
+    "thurs": "Thursday",
+    "thursday": "Thursday",
+    "fri": "Friday",
+    "friday": "Friday",
+    "sat": "Saturday",
+    "saturday": "Saturday",
+    "sun": "Sunday",
+    "sunday": "Sunday",
+}
+
+
+def _resolve_timetable_day(raw_day: str | None) -> str | None:
+    if not raw_day:
+        return None
+    clean = raw_day.strip().lower()
+    if clean == "today":
+        return datetime.now(IST).strftime("%A")
+    if clean == "tomorrow":
+        return (datetime.now(IST) + timedelta(days=1)).strftime("%A")
+    return _DAY_ALIASES.get(clean, raw_day.strip().title())
+
+
+def _load_class_timetable(
+    *,
+    semester: int = 3,
+    day: str | None = None,
+    subject_hint: str | None = None,
+    teacher_name: str | None = None,
+) -> dict[str, Any]:
+    """Load and filter the structured class timetable JSON."""
+    tt_path = _TIMETABLE_DIR / f"{semester}rdsemtimetable.json"
+    if not tt_path.exists():
+        tt_path = _TIMETABLE_DIR / "3rdsemtimetable.json"
+    if not tt_path.exists():
+        return {"ok": False, "error": "Class timetable JSON not found."}
+
+    data = json.loads(tt_path.read_text(encoding="utf-8"))
+    entries = list(data.get("entries") or [])
+    subjects_meta = data.get("subjects") or {}
+
+    if teacher_name:
+        t_norm = normalize_chat_text(teacher_name)
+        entries = [
+            e for e in entries
+            if e.get("faculty") and normalize_chat_text(str(e["faculty"])) == t_norm
+        ]
+
+    resolved_day = _resolve_timetable_day(day)
+    if resolved_day:
+        d_norm = resolved_day.lower()
+        entries = [e for e in entries if str(e.get("day") or "").lower() == d_norm]
+
+    if subject_hint:
+        hint_norm = normalize_alnum(subject_hint)
+        aliases = [normalize_alnum(a) for a in expand_course_aliases(subject_hint)]
+        matched: list[dict[str, Any]] = []
+        for e in entries:
+            code = str(e.get("course_code") or "")
+            subj = str(e.get("subject") or "")
+            full_name = str((subjects_meta.get(code) or {}).get("name") or "")
+            hay = " ".join([normalize_alnum(code), normalize_alnum(subj), normalize_alnum(full_name)])
+            if hint_norm in hay or any(a and a in hay for a in aliases):
+                matched.append(e)
+        entries = matched
+
+    return {
+        "semester": data.get("semester", semester),
+        "department": data.get("department"),
+        "day_filter": resolved_day,
+        "subject_filter": subject_hint,
+        "teacher_filter": teacher_name,
+        "matched_count": len(entries),
+        "classes": entries[:MAX_TOOL_ITEMS],
+    }
+
+
+def _make_get_class_timetable(
+    *,
+    auth_ctx: AuthContext,
+    side_effects: TurnSideEffects,
+    semester: int = 3,
+    teacher_name: str | None = None,
+) -> StructuredTool:
+    def _run(
+        day: str | None = None,
+        subject_hint: str | None = None,
+    ) -> dict[str, Any]:
+        clean_day = (day or "").strip() or None
+        clean_subj = (subject_hint or "").strip() or None
+        call_kwargs = {"day": clean_day, "subject_hint": clean_subj}
+
+        def _fetch() -> dict[str, Any]:
+            return _load_class_timetable(
+                semester=semester,
+                day=clean_day,
+                subject_hint=clean_subj,
+                teacher_name=teacher_name,
+            )
+
+        return _execute_cached_or_live(
+            auth_ctx=auth_ctx,
+            side_effects=side_effects,
+            tool_name="get_class_timetable",
+            cacheable=True,
+            kwargs=call_kwargs,
+            fn=_fetch,
+        )
+
+    return StructuredTool.from_function(
+        func=_run,
+        name="get_class_timetable",
+        description=(
+            "Fetch class timetable slots (day, lecture time, subject, course_code, "
+            "type Theory/Lab, room number, and faculty). Supports optional day "
+            "('Monday'..'Saturday', 'today', 'tomorrow') and subject_hint (e.g. 'DSA')."
+        ),
+        args_schema=ClassTimetableInput,
+    )
+
+
 def _build_student_tool_factories(
     auth_ctx: AuthContext,
     side_effects: TurnSideEffects,
@@ -396,6 +641,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="list_my_courses",
                 cacheable=True,
                 kwargs={},
@@ -452,6 +698,7 @@ def _build_student_tool_factories(
 
             result = _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="list_assignments",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -591,6 +838,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="prepare_assignment_upload",
                 cacheable=False,
                 kwargs=call_kwargs,
@@ -624,6 +872,7 @@ def _build_student_tool_factories(
 
             result = _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_attendance",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -662,6 +911,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_results",
                 cacheable=True,
                 kwargs={},
@@ -693,6 +943,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_fees",
                 cacheable=True,
                 kwargs={},
@@ -737,6 +988,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_exam_timetable",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -764,6 +1016,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_admit_card",
                 cacheable=True,
                 kwargs={},
@@ -798,6 +1051,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_backlog_courses",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -842,6 +1096,7 @@ def _build_student_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_student_profile_info",
                 cacheable=True,
                 kwargs={},
@@ -870,6 +1125,11 @@ def _build_student_tool_factories(
         "get_admit_card": make_get_admit_card,
         "get_backlog_courses": make_get_backlog_courses,
         "get_student_profile_info": make_get_student_profile_info,
+        "get_class_timetable": lambda: _make_get_class_timetable(
+            auth_ctx=auth_ctx,
+            side_effects=side_effects,
+            semester=default_semester,
+        ),
     }
 
 
@@ -902,6 +1162,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_teacher_courses",
                 cacheable=True,
                 kwargs={},
@@ -947,6 +1208,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_teacher_assignments",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -990,6 +1252,7 @@ def _build_faculty_tool_factories(
 
             result = _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="create_course_assignment",
                 cacheable=False,
                 kwargs=call_kwargs,
@@ -1032,6 +1295,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_teacher_leave_balance",
                 cacheable=True,
                 kwargs={},
@@ -1056,6 +1320,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_teacher_payslip",
                 cacheable=True,
                 kwargs={},
@@ -1086,6 +1351,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_upcoming_holidays",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -1109,6 +1375,7 @@ def _build_faculty_tool_factories(
 
             return _execute_cached_or_live(
                 auth_ctx=auth_ctx,
+                side_effects=side_effects,
                 tool_name="get_faculty_screen_guide",
                 cacheable=True,
                 kwargs=call_kwargs,
@@ -1134,6 +1401,12 @@ def _build_faculty_tool_factories(
         "get_teacher_payslip": make_get_teacher_payslip,
         "get_upcoming_holidays": make_get_upcoming_holidays,
         "get_faculty_screen_guide": make_get_faculty_screen_guide,
+        "get_class_timetable": lambda: _make_get_class_timetable(
+            auth_ctx=auth_ctx,
+            side_effects=side_effects,
+            semester=3,
+            teacher_name=teacher_dict.get("full_name"),
+        ),
     }
 
 
@@ -1151,6 +1424,7 @@ STUDENT_CATEGORY_TOOL_MAP: dict[IntentCategory, tuple[str, ...]] = {
         "get_attendance",
         "get_results",
         "get_fees",
+        "get_class_timetable",
     ),
     IntentCategory.EXAMINATION: (
         "get_exam_timetable",
@@ -1164,6 +1438,7 @@ STUDENT_CATEGORY_TOOL_MAP: dict[IntentCategory, tuple[str, ...]] = {
     IntentCategory.PLANNING: (
         "list_assignments",
         "get_attendance",
+        "get_class_timetable",
     ),
 }
 
@@ -1171,6 +1446,7 @@ FACULTY_CATEGORY_TOOL_MAP: dict[IntentCategory, tuple[str, ...]] = {
     IntentCategory.FACULTY_LMS_READ: (
         "get_teacher_courses",
         "get_teacher_assignments",
+        "get_class_timetable",
     ),
     IntentCategory.FACULTY_LMS_WRITE: (
         "get_teacher_courses",
@@ -1189,6 +1465,7 @@ FACULTY_CATEGORY_TOOL_MAP: dict[IntentCategory, tuple[str, ...]] = {
         "get_teacher_courses",
         "get_teacher_assignments",
         "get_upcoming_holidays",
+        "get_class_timetable",
     ),
 }
 

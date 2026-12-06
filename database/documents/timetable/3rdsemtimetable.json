@@ -1,0 +1,104 @@
+{
+  "university": "JECRC UNIVERSITY",
+  "department": "DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING",
+  "semester": 3,
+  "coordinator": "Sneha Kumari",
+  "hod": "Dr. Bhavna Sharma",
+  "subjects": {
+    "BAS007B": {
+      "name": "Discrete Mathematics",
+      "short": "Discrete Math",
+      "faculty": "Dr. Priya Shah"
+    },
+    "BCO002B": {
+      "name": "Data Structures and Algorithms",
+      "short": "DSA",
+      "faculty": "Dr. Neha Sharma"
+    },
+    "BCO005B": {
+      "name": "Data Structure and Algorithms Lab",
+      "short": "DSA Lab",
+      "faculty": "Dr. Neha Sharma"
+    },
+    "BCO008B": {
+      "name": "Operating Systems",
+      "short": "Operating Systems",
+      "faculty": "Prof. Raj Mehta"
+    },
+    "BCO011A": {
+      "name": "Computer Networks",
+      "short": "Computer Networks",
+      "faculty": "Dr. Aditi Verma"
+    },
+    "BCO014B": {
+      "name": "Operating Systems Lab",
+      "short": "OS Lab",
+      "faculty": "Prof. Raj Mehta"
+    },
+    "BCO232A": {
+      "name": "Software Engineering and Project Management",
+      "short": "Software Engg. & PM",
+      "faculty": "Dr. Aditi Verma"
+    },
+    "BCO235B": {
+      "name": "Probabilistic Modelling and Reasoning with Python",
+      "short": "Probabilistic Modelling",
+      "faculty": "Dr. Priya Shah"
+    },
+    "BCO280B": {
+      "name": "R Programming for Data Science and Data Analysis",
+      "short": "R Programming",
+      "faculty": "Prof. Karan Patel"
+    },
+    "DEN003A": {
+      "name": "Life Skills 1 (Personality Development)",
+      "short": "Life Skills",
+      "faculty": "Prof. Raj Mehta"
+    },
+    "DIN003A": {
+      "name": "Value Education 1",
+      "short": "Value Edu.",
+      "faculty": "Prof. Karan Patel"
+    }
+  },
+  "entries": [
+    { "day": "Monday", "lecture": "Lecture 1", "time": "8.00-8.50", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "KAB 204", "faculty": "Dr. Neha Sharma" },
+    { "day": "Monday", "lecture": "Lecture 2", "time": "8.50-9.40", "subject": "Discrete Math", "course_code": "BAS007B", "type": "Theory", "room": "VIB 302", "faculty": "Dr. Priya Shah" },
+    { "day": "Monday", "lecture": "Lecture 3", "time": "9.40-10.30", "subject": "Operating Systems", "course_code": "BCO008B", "type": "Theory", "room": "KAB 401", "faculty": "Prof. Raj Mehta" },
+    { "day": "Monday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Computer Networks", "course_code": "BCO011A", "type": "Theory", "room": "VIB 102", "faculty": "Dr. Aditi Verma" },
+    { "day": "Monday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "Software Engg. & PM", "course_code": "BCO232A", "type": "Theory", "room": "KAB 305", "faculty": "Dr. Aditi Verma" },
+
+    { "day": "Tuesday", "lecture": "Lecture 1", "time": "8.00-8.50", "subject": "Software Engg. & PM", "course_code": "BCO232A", "type": "Theory", "room": "VIB 208", "faculty": "Dr. Aditi Verma" },
+    { "day": "Tuesday", "lecture": "Lecture 2", "time": "8.50-9.40", "subject": "R Programming", "course_code": "BCO280B", "type": "Theory", "room": "KAB 105", "faculty": "Prof. Karan Patel" },
+    { "day": "Tuesday", "lecture": "Lecture 3", "time": "9.40-10.30", "subject": "Life Skills", "course_code": "DEN003A", "type": "Theory", "room": "VIB 302", "faculty": "Prof. Raj Mehta" },
+    { "day": "Tuesday", "lecture": "Lecture 4", "time": "10.30-11.20", "subject": "Value Edu.", "course_code": "DIN003A", "type": "Theory", "room": "VIB 501", "faculty": "Prof. Karan Patel" },
+    { "day": "Tuesday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Probabilistic Modelling", "course_code": "BCO235B", "type": "Theory", "room": "VIB 404", "faculty": "Dr. Priya Shah" },
+    { "day": "Tuesday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "Discrete Math", "course_code": "BAS007B", "type": "Theory", "room": "KAB 301", "faculty": "Dr. Priya Shah" },
+
+    { "day": "Wednesday", "lecture": "Lecture 1-2", "time": "8.00-9.40", "subject": "DSA Lab", "course_code": "BCO005B", "type": "Lab", "room": "KAB 412", "faculty": "Dr. Neha Sharma" },
+    { "day": "Wednesday", "lecture": "Lecture 3", "time": "9.40-10.30", "subject": "Operating Systems", "course_code": "BCO008B", "type": "Theory", "room": "VIB 215", "faculty": "Prof. Raj Mehta" },
+    { "day": "Wednesday", "lecture": "Lecture 4", "time": "10.30-11.20", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "VIB 308", "faculty": "Dr. Neha Sharma" },
+    { "day": "Wednesday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Software Engg. & PM", "course_code": "BCO232A", "type": "Theory", "room": "VIB 308", "faculty": "Dr. Aditi Verma" },
+    { "day": "Wednesday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "Probabilistic Modelling", "course_code": "BCO235B", "type": "Theory", "room": "KAB 201", "faculty": "Dr. Priya Shah" },
+
+    { "day": "Thursday", "lecture": "Lecture 1", "time": "8.00-8.50", "subject": "Operating Systems", "course_code": "BCO008B", "type": "Theory", "room": "VIB 112", "faculty": "Prof. Raj Mehta" },
+    { "day": "Thursday", "lecture": "Lecture 2-3", "time": "8.50-10.30", "subject": "OS Lab", "course_code": "BCO014B", "type": "Lab", "room": "VIB 512", "faculty": "Prof. Raj Mehta" },
+    { "day": "Thursday", "lecture": "Lecture 4", "time": "10.30-11.20", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "KAB 305", "faculty": "Dr. Neha Sharma" },
+    { "day": "Thursday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Value Edu.", "course_code": "DIN003A", "type": "Theory", "room": "KAB 102", "faculty": "Prof. Karan Patel" },
+    { "day": "Thursday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "Discrete Math", "course_code": "BAS007B", "type": "Theory", "room": "VIB 204", "faculty": "Dr. Priya Shah" },
+
+    { "day": "Friday", "lecture": "Lecture 1", "time": "8.00-8.50", "subject": "Discrete Math", "course_code": "BAS007B", "type": "Theory", "room": "KAB 408", "faculty": "Dr. Priya Shah" },
+    { "day": "Friday", "lecture": "Lecture 2", "time": "8.50-9.40", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "VIB 312", "faculty": "Dr. Neha Sharma" },
+    { "day": "Friday", "lecture": "Lecture 3", "time": "9.40-10.30", "subject": "Computer Networks", "course_code": "BCO011A", "type": "Theory", "room": "KAB 215", "faculty": "Dr. Aditi Verma" },
+    { "day": "Friday", "lecture": "Lecture 4", "time": "10.30-11.20", "subject": "Software Engg. & PM", "course_code": "BCO232A", "type": "Theory", "room": "KAB 403", "faculty": "Dr. Aditi Verma" },
+    { "day": "Friday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Probabilistic Modelling", "course_code": "BCO235B", "type": "Theory", "room": "KAB 302", "faculty": "Dr. Priya Shah" },
+    { "day": "Friday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "Operating Systems", "course_code": "BCO008B", "type": "Theory", "room": "VIB 502", "faculty": "Prof. Raj Mehta" },
+
+    { "day": "Saturday", "lecture": "Lecture 1", "time": "8.00-8.50", "subject": "Value Edu.", "course_code": "DIN003A", "type": "Theory", "room": "KAB 101", "faculty": "Prof. Karan Patel" },
+    { "day": "Saturday", "lecture": "Lecture 2", "time": "8.50-9.40", "subject": "Value Edu.", "course_code": "DIN003A", "type": "Theory", "room": "VIB 205", "faculty": "Prof. Karan Patel" },
+    { "day": "Saturday", "lecture": "Lecture 3", "time": "9.40-10.30", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "VIB 205", "faculty": "Dr. Neha Sharma" },
+    { "day": "Saturday", "lecture": "Lecture 4", "time": "10.30-11.20", "subject": "DSA", "course_code": "BCO002B", "type": "Theory", "room": "VIB 503", "faculty": "Dr. Neha Sharma" },
+    { "day": "Saturday", "lecture": "Lecture 5", "time": "11.20-12.05", "subject": "Operating Systems", "course_code": "BCO008B", "type": "Theory", "room": "KAB 306", "faculty": "Prof. Raj Mehta" },
+    { "day": "Saturday", "lecture": "Lecture 6", "time": "12.05-12.50", "subject": "R Programming", "course_code": "BCO280B", "type": "Theory", "room": "VIB 415", "faculty": "Prof. Karan Patel" }
+  ]
+}

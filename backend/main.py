@@ -603,6 +603,115 @@ def get_student_attendance(access_token: str | None = Cookie(default=None)):
     return {"attendance": summary}
 
 
+_TIMETABLE_SLOTS = (
+    "8.00-8.50",
+    "8.50-9.40",
+    "9.40-10.30",
+    "10.30-11.20",
+    "11.20-12.05",
+    "12.05-12.50",
+)
+
+_DAY_KEYS = {
+    "Monday": "mon",
+    "Tuesday": "tue",
+    "Wednesday": "wed",
+    "Thursday": "thu",
+    "Friday": "fri",
+    "Saturday": "sat",
+}
+
+
+def _slot_covers(entry_time: str, slot_time: str) -> bool:
+    if entry_time == slot_time:
+        return True
+    try:
+        e_start, e_end = entry_time.split("-")
+        s_start, s_end = slot_time.split("-")
+        def _mins(t: str) -> int:
+            h, m = t.strip().split(".")
+            return int(h) * 60 + int(m)
+        return _mins(e_start) <= _mins(s_start) and _mins(s_end) <= _mins(e_end)
+    except Exception:
+        return False
+
+
+@app.get("/api/student/timetable")
+def get_student_timetable(access_token: str | None = Cookie(default=None)):
+    """Class timetable for the logged-in student's active semester."""
+    from datetime import datetime
+    import json
+    from zoneinfo import ZoneInfo
+
+    user = _require_student(access_token)
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT semester FROM students WHERE user_id = %s",
+            (user["id"],),
+        ).fetchone()
+    if not row or row[0] is None:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+
+    semester = int(row[0])
+    tt_path = Path(__file__).resolve().parent.parent / "database" / "documents" / "timetable" / f"{semester}rdsemtimetable.json"
+    if not tt_path.exists():
+        return {"semester": semester, "today_day": "", "today": [], "weekly": []}
+
+    data = json.loads(tt_path.read_text(encoding="utf-8"))
+    entries = data.get("entries") or []
+
+    today_day = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%A")
+    today_rows = [
+        {
+            "slot": e.get("time") or e.get("lecture") or "",
+            "code": f"{e.get('subject') or e.get('course_code') or ''} ({e.get('room') or ''})".strip(),
+            "subject": e.get("subject"),
+            "course_code": e.get("course_code"),
+            "room": e.get("room"),
+            "type": e.get("type"),
+            "faculty": e.get("faculty"),
+        }
+        for e in entries
+        if str(e.get("day") or "").strip().lower() == today_day.lower()
+    ]
+
+    weekly = []
+    for slot in _TIMETABLE_SLOTS:
+        row_obj: dict[str, str] = {"time": slot, "mon": "-", "tue": "-", "wed": "-", "thu": "-", "fri": "-", "sat": "-"}
+        for e in entries:
+            day_key = _DAY_KEYS.get(str(e.get("day") or "").strip())
+            if not day_key:
+                continue
+            if _slot_covers(str(e.get("time") or "").strip(), slot):
+                subj = str(e.get("subject") or e.get("course_code") or "").strip()
+                room = str(e.get("room") or "").strip()
+                row_obj[day_key] = f"{subj} ({room})" if room else subj
+        weekly.append(row_obj)
+
+    return {
+        "semester": semester,
+        "today_day": today_day,
+        "today": today_rows,
+        "weekly": weekly,
+    }
+
+
+@app.get("/api/timetable/image")
+def get_timetable_image(access_token: str | None = Cookie(default=None)):
+    """Serve the semester timetable PNG for authenticated students and teachers."""
+    if not access_token:
+        raise HTTPException(status_code=401, detail="Not logged in")
+    user = verify_token(access_token)
+    if user.get("role") not in {"student", "teacher", "admin"}:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    tt_dir = Path(__file__).resolve().parent.parent / "database" / "documents" / "timetable"
+    for ext in (".png", ".jpg", ".jpeg", ".webp"):
+        for candidate in sorted(tt_dir.glob(f"*{ext}")):
+            return FileResponse(candidate)
+    raise HTTPException(status_code=404, detail="Timetable image not found")
+
+
 
 def _require_student(access_token: str | None) -> dict:
     if not access_token:

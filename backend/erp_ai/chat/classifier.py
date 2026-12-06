@@ -431,6 +431,40 @@ async def _probe_student_academic(normalized: str) -> IntentCategory | None:
     ):
         return IntentCategory.ACADEMIC
 
+    if has_any_phrase(
+        normalized,
+        (
+            "class timetable",
+            "class time table",
+            "class schedule",
+            "lecture schedule",
+            "todays classes",
+            "today s classes",
+            "my classes",
+            "which room",
+            "what room",
+        ),
+    ):
+        return IntentCategory.ACADEMIC
+
+    if has_any_phrase(normalized, ("class", "classes", "lecture", "lectures", "lab")) and has_any_phrase(
+        normalized,
+        (
+            "where",
+            "when",
+            "room",
+            "today",
+            "tomorrow",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+        ),
+    ):
+        return IntentCategory.ACADEMIC
+
     return None
 
 
@@ -460,7 +494,9 @@ async def _probe_student_examination(normalized: str) -> IntentCategory | None:
     if has_any_phrase(normalized, exam_phrases):
         return IntentCategory.EXAMINATION
 
-    if has_any_phrase(normalized, ("timetable", "time table")):
+    if has_any_phrase(normalized, ("timetable", "time table")) and not has_any_phrase(
+        normalized, ("class timetable", "class time table")
+    ):
         return IntentCategory.EXAMINATION
 
     if has_any_phrase(normalized, ("when are my exams", "when is my exam", "upcoming exams", "exam papers")):
@@ -763,6 +799,14 @@ async def _probe_faculty_lms_read(normalized: str) -> IntentCategory | None:
         "courses i teach",
         "subjects i teach",
         "taught courses",
+        "timetable",
+        "time table",
+        "class schedule",
+        "my classes",
+        "todays classes",
+        "today s classes",
+        "which room",
+        "what room",
         "assigned courses",
         "student count",
         "student counts",

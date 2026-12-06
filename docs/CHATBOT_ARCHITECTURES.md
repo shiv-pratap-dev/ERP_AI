@@ -15,6 +15,7 @@ This document describes the **production 4-stage parallel-classified, scoped too
 7. [Domain Tool Catalog & HTTP APIs](#7-domain-tool-catalog--http-apis)
 8. [Observability & Terminal Activity Log](#8-observability--terminal-activity-log)
 9. [Acceptance & Verification Matrix](#9-acceptance--verification-matrix)
+12. [Complete End-to-End Chatbot Architecture (One-Go Presentation View)](#12-complete-end-to-end-chatbot-architecture-one-go-presentation-view)
 
 ---
 
@@ -295,3 +296,59 @@ Environment variables (`.env` / `.env.example`):
 | 6 | **Guided Upload** (`"upload assignment 1 for DBMS"`) | Classifies `["lms"]` → calls `prepare_assignment_upload` → emits `event: action` (`upload_confirmation`) → UI renders PDF/DOCX picker posting to `POST /api/assignments/{id}/upload`. |
 | 7 | **Faculty Multi-Intent** (`"show my pending checks and leave balance"`) | Classifies `["faculty_lms_read", "faculty_hr_payroll"]` → calls `get_teacher_assignments(unchecked_only=True)` + `get_teacher_leave_balance()` in parallel; never loads `payslip` into prompt. |
 | 8 | **Gemini 503 Outage** | Logs `[model error] ... status=503`, never calls retired `gemini-2.0-flash`, runs 0 speculative DB queries, and returns clean 1-line `AI_BUSY_MESSAGE`. |
+
+---
+
+## 12. Complete End-to-End Chatbot Architecture (One-Go Presentation View)
+
+Use this single unified diagram and summary to present the entire ERP AI Chatbot architecture in one go.
+
+### Unified Architecture Diagram
+
+```text
++-----------------------------------------------------------------------------------+
+| 1. FRONTEND (frontend/shared/erp-assistant.js)                                    |
+|    User types query -> POST /api/assistant/chat/stream (SSE)                      |
+|    Renders sanitized Markdown, thinking/tool status, or guided upload cards       |
++-----------------------------------------+-----------------------------------------+
+                                          | JWT Cookie -> AuthContext (role, user_id)
+                                          v
++-----------------------------------------------------------------------------------+
+| 2. STAGE 1: PARALLEL INTENT CLASSIFICATION (Zero DB I/O)                          |
+|    - Fast-path lexical probes & slot follow-up detection                          |
+|    - Structured LLM fallback (zero ERP JSON in prompt)                            |
+|    - Short-circuits greetings, out-of-scope, & forbidden writes (<20 ms, 0 LLM)   |
++-----------------------------------------+-----------------------------------------+
+                                          | all_classified_intents = [...]
+                                          v
++-----------------------------------------------------------------------------------+
+| 3. STAGE 2: DETERMINISTIC TOOL RESOLUTION & SECURITY CLOSURE                      |
+|    - Maps intents -> exact, role-scoped tools (student vs. teacher)               |
+|    - Enforces least-privilege: never binds unrelated or unauthorized tools        |
++-----------------------------------------+-----------------------------------------+
+                                          | resolved_tools = [...]
+                                          v
++-----------------------------------------------------------------------------------+
+| 4. STAGE 3: ASYNC ORCHESTRATOR, PARALLEL TOOLS & CACHING                          |
+|    - Gemini (gemini-3.5-flash) decides which bound tools to call & with what args |
+|    - Executes multiple tools concurrently ([parallel xN])                         |
+|    - ToolResultCache serves repeated reads (cache=HIT)                            |
+|    - Calls domain tools (LMS, Academic, Exam, Faculty HR/Payroll, Navigation)     |
++-----------------------------------------+-----------------------------------------+
+                                          | Pure JSON tool results
+                                          v
++-----------------------------------------------------------------------------------+
+| 5. STAGE 4: SANITIZED SSE STREAMING & OBSERVABILITY                               |
+|    - Streams final synthesized answer via SSE (event: token / action / done)      |
+|    - chat_activity_log.py logs 5-part trace (Query, Routing, Call, Resp, Final)   |
+|    - Graceful 503 handling: returns clean AI_BUSY_MESSAGE without speculative DB  |
++-----------------------------------------------------------------------------------+
+```
+
+### 60-Second Presentation Script
+
+1. **Entry & Auth:** Every student or faculty message hits `POST /api/assistant/chat/stream`, where a JWT cookie resolves their role (`student` or `teacher`) and IDs into `AuthContext`.
+2. **Stage 1 — Intent Classification (Zero DB I/O):** Lexical probes and a lightweight structured LLM fallback classify all intents in parallel. Greetings, out-of-scope requests, and forbidden writes are short-circuited immediately with zero database or LLM cost.
+3. **Stage 2 — Security Closure:** Intents deterministically map to only the role-authorized tools (e.g., a student never sees faculty tools, and a faculty leave query never loads payslip data).
+4. **Stage 3 — Parallel Execution & Caching:** The async orchestrator lets Gemini call multiple bound tools concurrently (`[parallel xN]`), with `ToolResultCache` avoiding redundant DB hits.
+5. **Stage 4 — Sanitized Streaming & Observability:** Results are synthesized and streamed back as sanitized SSE events (including interactive actions like guided assignment uploads), while `chat_activity_log.py` records a structured 5-part terminal trace for every turn.

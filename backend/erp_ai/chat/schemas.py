@@ -6,7 +6,7 @@ from enum import Enum
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class IntentCategory(str, Enum):
@@ -188,10 +188,25 @@ class SessionSlotState(BaseModel):
         return "Session context (use only if the user's message refers back to it): " + "; ".join(parts)
 
 
+class ViewLink(BaseModel):
+    """Grounded internal deep-link button emitted alongside an assistant turn."""
+
+    label: str
+    url: str
+
+    @field_validator("url")
+    @classmethod
+    def _must_be_internal_path(cls, value: str) -> str:
+        if not value.startswith("/") or value.startswith("//"):
+            raise ValueError("ViewLink.url must be a relative internal path starting with '/'")
+        return value
+
+
 class TurnSideEffects(BaseModel):
     """Side-effects captured during tool execution (e.g. guided upload card)."""
 
     action: dict[str, Any] | None = None
+    links: list[ViewLink] = Field(default_factory=list)
     assignments: list[dict[str, Any]] = Field(default_factory=list)
     courses: list[dict[str, Any]] = Field(default_factory=list)
     kind_override: str | None = None
@@ -232,6 +247,7 @@ class ChatResponse(BaseModel):
     assignments: list[dict[str, Any]] = Field(default_factory=list)
     courses: list[dict[str, Any]] = Field(default_factory=list)
     action: dict[str, Any] | None = None
+    links: list[ViewLink] = Field(default_factory=list)
 
 
 def format_sse(event: str, data: Any) -> str:

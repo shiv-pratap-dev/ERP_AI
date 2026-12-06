@@ -601,20 +601,9 @@
   // SELECTED COURSE
   // =========================================
 
-  const selectedCourse = JSON.parse(
+  let selectedCourse = JSON.parse(
     localStorage.getItem("selectedCourse") || "null"
   );
-
-  // Your requested behavior: no course selected -> Transactions.
-  if (
-    !selectedCourse ||
-    !selectedCourse.id ||
-    !selectedCourse.code ||
-    !selectedCourse.name
-  ) {
-    window.location.replace("/LMS/transaction.html");
-    throw new Error("No course selected. Redirecting to Transactions.");
-  }
 
   const sessionNames = {
     1: "Jul 2025 - Dec 2025 (1st Semester)",
@@ -622,12 +611,52 @@
     3: "Jul 2026 - Dec 2026 (3rd Semester)"
   };
 
-  document.getElementById("sessionInfo").textContent =
-    sessionNames[selectedCourse.semester] ||
-    `Semester ${selectedCourse.semester}`;
+  async function resolveSelectedCourse() {
+    const requested = new URLSearchParams(window.location.search).get("course");
+    if (requested) {
+      try {
+        const res = await fetch("/api/courses", { credentials: "include" });
+        if (res.status === 401) {
+          window.location.href = "/signin";
+          return false;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          const courses = Array.isArray(data.courses) ? data.courses : (Array.isArray(data) ? data : []);
+          const needle = requested.trim().toUpperCase();
+          const match = courses.find(
+            c => String(c.code || "").toUpperCase() === needle || String(c.id || "") === requested.trim()
+          );
+          if (match) {
+            selectedCourse = {
+              ...match,
+              selectedSemester: String(match.semester || ""),
+              selectedAt: new Date().toISOString()
+            };
+            localStorage.setItem("selectedCourse", JSON.stringify(selectedCourse));
+          }
+        }
+      } catch (_) {}
+    }
 
-  document.getElementById("courseInfo").textContent =
-    `${selectedCourse.code} - ${selectedCourse.name} - [ SF ]`;
+    if (
+      !selectedCourse ||
+      !selectedCourse.id ||
+      !selectedCourse.code ||
+      !selectedCourse.name
+    ) {
+      window.location.replace("/LMS/transaction.html");
+      return false;
+    }
+
+    document.getElementById("sessionInfo").textContent =
+      sessionNames[selectedCourse.semester] ||
+      `Semester ${selectedCourse.semester}`;
+
+    document.getElementById("courseInfo").textContent =
+      `${selectedCourse.code} - ${selectedCourse.name} - [ SF ]`;
+    return true;
+  }
 
 
   // =========================================
@@ -974,7 +1003,10 @@
   // INITIAL LOAD
   // =========================================
 
-  loadAssignments();
+  (async () => {
+    const ok = await resolveSelectedCourse();
+    if (ok) await loadAssignments();
+  })();
 </script>
 
 </body>

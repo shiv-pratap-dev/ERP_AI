@@ -46,8 +46,8 @@
     ? "Courses · Checks · Leave · Payroll · Guides"
     : "LMS · Academic · Exams · Uploads";
   const PLACEHOLDER = FACULTY
-    ? "Ask about courses, checks, leave, guides, or create an assignment... (Shift+Enter)"
-    : "Ask about courses, attendance, exams, or assignments... (Shift+Enter for new line)";
+    ? "Ask about courses, checks, leave..."
+    : "Ask about courses, attendance, exams...";
 
   function loadState() {
     try {
@@ -214,18 +214,18 @@
     wrap.id = "erpAssistantRoot";
     wrap.innerHTML = `
       <button id="chatFab" class="chat-fab" type="button" title="ERP Assistant" aria-label="Open ERP Assistant">
-        <span aria-hidden="true">💬</span>
-        <span>ERP AI</span>
+        <span>Ask JU</span>
       </button>
       <section id="chatPanel" class="chat-panel" aria-label="ERP Assistant chat">
+        <div id="chatResizeHandle" class="chat-resize-handle" aria-hidden="true"></div>
         <div class="chat-header">
           <div>
-            <p class="font-semibold text-sm" style="margin:0;font-weight:600;font-size:14px;">ERP Assistant</p>
-            <p class="text-xs text-blue-100" style="margin:0;font-size:12px;opacity:.9;">${SUBTITLE}</p>
+            <p class="font-semibold text-sm" style="margin:0;font-weight:600;font-size:14px;color:#1f1f1f;">ERP Assistant</p>
+            <p class="text-xs" style="margin:0;font-size:11px;color:#5f6368;">${SUBTITLE}</p>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button id="chatClear" type="button" class="text-xs" style="font-size:11px;opacity:.9;" title="Clear chat">Clear</button>
-            <button id="chatClose" type="button" class="text-xl leading-none" aria-label="Close chat" style="font-size:22px;line-height:1;">×</button>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button id="chatClear" type="button" class="text-xs" style="font-size:11px;color:#5f6368;background:transparent;border:none;cursor:pointer;" title="Clear chat">Clear</button>
+            <button id="chatClose" type="button" class="text-xl leading-none" aria-label="Close chat" style="font-size:20px;line-height:1;color:#3c4043;background:transparent;border:none;cursor:pointer;">×</button>
           </div>
         </div>
         <div id="chatMessages" class="chat-messages"></div>
@@ -271,12 +271,22 @@
         if (md) text = md.innerText || md.textContent || "";
         else text = bubble.innerText || bubble.textContent || "";
       }
-      messages.push({
+      const links = [];
+      bubble.querySelectorAll(".chat-view-links .chat-view-link").forEach((a) => {
+        const url = a.getAttribute("href") || "";
+        const label = a.dataset.label || a.textContent || "";
+        if (url.startsWith("/") && !url.startsWith("//")) {
+          links.push({ label, url });
+        }
+      });
+      const entry = {
         role,
         text: String(text).trim(),
         title: meta ? meta.textContent : role === "bot" ? "ERP Assistant" : "",
         format: role === "bot" ? "markdown" : "text",
-      });
+      };
+      if (links.length) entry.links = links;
+      messages.push(entry);
     });
     saveState({ messages });
   }
@@ -301,6 +311,7 @@
     function autosizeInput() {
       chatInput.style.height = "auto";
       chatInput.style.height = `${Math.min(chatInput.scrollHeight, 120)}px`;
+      chatSend.classList.toggle("has-text", chatInput.value.trim().length > 0);
     }
 
     function setSendMode() {
@@ -375,6 +386,9 @@
             source
           );
           bubble.dataset.mdSource = source;
+          if (Array.isArray(msg.links) && msg.links.length) {
+            renderViewLinks({ type: "view_links", links: msg.links }, bubble);
+          }
         }
       });
       chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -433,6 +447,77 @@
         )
         .join("");
       return `<div class="chat-list">${items}</div>`;
+    }
+
+    function openImageModal(imageUrl, title) {
+      let modal = document.getElementById("erpChatImageModal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "erpChatImageModal";
+        modal.className = "chat-image-modal hidden";
+        modal.innerHTML = `
+          <div class="chat-image-modal-card" role="dialog" aria-modal="true">
+            <div class="chat-image-modal-head">
+              <span class="chat-image-modal-title"></span>
+              <button type="button" class="chat-image-modal-close" aria-label="Close">×</button>
+            </div>
+            <div class="chat-image-modal-body">
+              <img class="chat-image-modal-img" alt="Class Timetable" />
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        const close = () => modal.classList.add("hidden");
+        modal.querySelector(".chat-image-modal-close").addEventListener("click", close);
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) close();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !modal.classList.contains("hidden")) close();
+        });
+      }
+      modal.querySelector(".chat-image-modal-title").textContent = title || "Class Timetable";
+      modal.querySelector(".chat-image-modal-img").src = imageUrl;
+      modal.classList.remove("hidden");
+    }
+
+    function renderViewLinks(action, hostBubble) {
+      if (!action || action.type !== "view_links" || !Array.isArray(action.links)) return;
+      if (hostBubble.querySelector(".chat-view-links")) return;
+
+      const validLinks = action.links.filter(
+        (link) =>
+          link &&
+          typeof link.url === "string" &&
+          link.url.startsWith("/") &&
+          !link.url.startsWith("//")
+      );
+      if (!validLinks.length) return;
+
+      const row = document.createElement("div");
+      row.className = "chat-view-links";
+      for (const link of validLinks) {
+        const a = document.createElement("a");
+        a.className = "chat-view-link";
+        a.href = link.url;
+        const label = typeof link.label === "string" && link.label.trim() ? link.label.trim() : "View";
+        a.dataset.label = label;
+        a.textContent = label;
+        const icon = document.createElement("img");
+        icon.className = "chat-view-link-icon";
+        icon.src = "/assests/hyperlinkimg.png";
+        icon.alt = "";
+        icon.setAttribute("aria-hidden", "true");
+        a.appendChild(icon);
+        if (link.url.startsWith("/api/timetable/image") || /\.(png|jpe?g|webp)(\?|$)/i.test(link.url)) {
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            openImageModal(link.url, label);
+          });
+        }
+        row.appendChild(a);
+      }
+      hostBubble.appendChild(row);
     }
 
     function renderUploadAction(action, hostBubble) {
@@ -563,6 +648,7 @@
 
     function appendStreamToken(state, token) {
       if (!token) return;
+      if (!state.started && !String(token).trim()) return;
       if (!state.started) {
         state.started = true;
         if (state.typingEl) {
@@ -613,6 +699,8 @@
       } else if (eventName === "action") {
         flushStreamMarkdown(state);
         renderUploadAction(payload, state.bubble);
+        renderViewLinks(payload, state.bubble);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
       } else if (eventName === "error") {
         appendStreamToken(state, payload.detail || "Assistant stream error.");
         flushStreamMarkdown(state);
@@ -775,13 +863,50 @@
 
     function openChat() {
       chatPanel.classList.add("open");
+      document.body.classList.add("erp-chat-open");
       saveState({ open: true });
       chatInput.focus();
     }
 
+    chatFab.classList.add("fab-glow");
+    setTimeout(() => {
+      chatFab.classList.remove("fab-glow");
+    }, 15000);
+
     function closeChat() {
       chatPanel.classList.remove("open");
+      document.body.classList.remove("erp-chat-open");
+      document.documentElement.style.removeProperty("--erp-chat-width");
       saveState({ open: false });
+    }
+
+    const resizeHandle = document.getElementById("chatResizeHandle");
+    if (resizeHandle) {
+      let resizing = false;
+      const onMove = (e) => {
+        if (!resizing) return;
+        const viewportW = document.documentElement.clientWidth || window.innerWidth;
+        const maxW = Math.max(360, Math.floor(viewportW * 0.65));
+        const nextW = Math.min(maxW, Math.max(320, Math.round(viewportW - e.clientX - 10)));
+        document.documentElement.style.setProperty("--erp-chat-width", `${nextW}px`);
+      };
+      const stopResize = () => {
+        if (!resizing) return;
+        resizing = false;
+        document.body.classList.remove("erp-chat-resizing");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", stopResize);
+        window.removeEventListener("pointercancel", stopResize);
+      };
+      resizeHandle.addEventListener("pointerdown", (e) => {
+        if (window.innerWidth <= 768) return;
+        resizing = true;
+        document.body.classList.add("erp-chat-resizing");
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", stopResize);
+        window.addEventListener("pointercancel", stopResize);
+        e.preventDefault();
+      });
     }
 
     chatFab.addEventListener("click", () => {

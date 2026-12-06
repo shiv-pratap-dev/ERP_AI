@@ -475,6 +475,14 @@ async def _drive_turn(
 
         if side_effects.action:
             yield ("action", side_effects.action)
+        if side_effects.links:
+            yield (
+                "action",
+                {
+                    "type": "view_links",
+                    "links": [link.model_dump() for link in side_effects.links],
+                },
+            )
 
         if log:
             log.final_response(
@@ -531,13 +539,17 @@ async def run_chat_turn(
         "intents": [],
     }
     action: dict[str, Any] | None = None
+    links: list[dict[str, Any]] = []
     async for kind, payload in _turn_events(query, auth_ctx, request):
         if kind == "meta":
             meta = payload
         elif kind == "token":
             parts.append(str(payload.get("text") or ""))
         elif kind == "action":
-            action = payload
+            if isinstance(payload, dict) and payload.get("type") == "view_links":
+                links = list(payload.get("links") or [])
+            else:
+                action = payload
         elif kind == "error":
             parts.append(str(payload.get("detail") or ""))
     return ChatResponse(
@@ -546,6 +558,7 @@ async def run_chat_turn(
         title=str(meta.get("title") or role_title(auth_ctx.role)),
         intents=list(meta.get("intents") or []),
         action=action,
+        links=links,
     )
 
 
